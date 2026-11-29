@@ -387,24 +387,24 @@ export const confirmOrderHandover = async (orderId, sellerId) => {
 
   const order = await Order.findOneAndUpdate(
     {
-    _id: orderId,
-    seller: sellerId,
-    status: ORDER_STATUS.AWAITING_CONFIRMATION,
-    "payment.status": PAYMENT_STATUS.PAID,
-    "meetup.buyerConfirmedAt": { $ne: null },
-    "meetup.sellerConfirmedAt": null,
-  },
-  {
-    $set: {
-      "meetup.sellerConfirmedAt": now,
-      status: ORDER_STATUS.DELIVERED,
-      deliveryMethod: "MANUAL",
-      deliveredAt: now,
-      "meetup.autoDeliveryAt": null,
+      _id: orderId,
+      seller: sellerId,
+      status: ORDER_STATUS.AWAITING_CONFIRMATION,
+      "payment.status": PAYMENT_STATUS.PAID,
+      "meetup.buyerConfirmedAt": { $ne: null },
+      "meetup.sellerConfirmedAt": null,
     },
-  },
     {
-      returnDocument: 'after',
+      $set: {
+        "meetup.sellerConfirmedAt": now,
+        status: ORDER_STATUS.DELIVERED,
+        deliveryMethod: "MANUAL",
+        deliveredAt: now,
+        "meetup.autoDeliveryAt": null,
+      },
+    },
+    {
+      returnDocument: "after",
       runValidators: true,
     },
   )
