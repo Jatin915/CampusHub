@@ -3,6 +3,10 @@ import Category from "../categories/category.model.js";
 import ApiError from "../../utils/ApiError.js";
 import { PRODUCT_CONDITION_VALUES } from "./product.constants.js";
 import mongoose from "mongoose";
+import {
+  uploadToCloudinary,
+  deleteFromCloudinary,
+} from "../../utils/cloudinary.utils.js";
 
 export const createProduct = async ({
   name,
@@ -13,6 +17,7 @@ export const createProduct = async ({
   condition,
   sellerId,
   collegeId,
+  images = [],
 }) => {
   // -----------------------------
   // Basic validation
@@ -66,21 +71,50 @@ export const createProduct = async ({
   }
 
   // -----------------------------
-  // Create product
+  // Upload images to Cloudinary
   // -----------------------------
 
-  const product = await Product.create({
-    name: name.trim(),
-    description: description.trim(),
-    price,
-    category: category._id,
-    college: collegeId,
-    seller: sellerId,
-    quantity: quantity ?? 1,
-    condition: condition ?? "GOOD",
-  });
+  if (!Array.isArray(images) || images.length > 5) {
+    throw new ApiError(400, "Maximum 5 product images are allowed.");
+  }
 
-  return product;
+  const uploadedImages = [];
+
+  try {
+    for (const image of images) {
+      const uploadedImage = await uploadToCloudinary(
+        image.buffer,
+        "campushub/products",
+      );
+
+      uploadedImages.push(uploadedImage);
+    }
+
+    // -----------------------------
+    // Create product
+    // -----------------------------
+
+    const product = await Product.create({
+      name: name.trim(),
+      description: description.trim(),
+      price,
+      category: category._id,
+      college: collegeId,
+      seller: sellerId,
+      quantity: quantity ?? 1,
+      condition: condition ?? "GOOD",
+      images: uploadedImages,
+    });
+
+    return product;
+  } catch (error) {
+    // Cleanup uploaded images if product creation fails
+    await Promise.allSettled(
+      uploadedImages.map((image) => deleteFromCloudinary(image.publicId)),
+    );
+
+    throw error;
+  }
 };
 
 const parsePrice = (value, fieldName) => {
@@ -217,4 +251,70 @@ export const getProductDetails = async ({ productId, collegeId }) => {
   }
 
   return product;
+};
+
+
+export const addProductImages = async ({
+  productId,
+  collegeId,
+  userId,
+  userRole,
+  images = [],
+}) => {
+  if (!mongoose.isValidObjectId(productId)) {
+    throw new ApiError(400, "Invalid product ID.");
+  }
+
+  if (!images.length) {
+    throw new ApiError(400, "Please select at least one image.");
+  }
+
+  const product = await Product.findOne({
+    _id: productId,
+    college: collegeId,
+  });
+
+  if (!product) {
+    throw new ApiError(404, "Product not found.");
+  }
+  
+  const isPrivileged = ["OWNER", "ADMIN"].includes(userRole);
+
+  if (!isPrivileged) {
+    throw new ApiError(403, "You are not allowed to update this product.");
+  }
+
+  const existingImages = product.images || [];
+
+  if (existingImages.length + images.length > 5) {
+    throw new ApiError(
+      400,
+      `You can add only ${5 - existingImages.length} more image(s).`,
+    );
+  }
+
+  const uploadedImages = [];
+
+  try {
+    for (const image of images) {
+      const uploadedImage = await uploadToCloudinary(
+        image.buffer,
+        "campushub/products",
+      );
+
+      uploadedImages.push(uploadedImage);
+    }
+
+    product.images.push(...uploadedImages);
+
+    await product.save();
+
+    return product;
+  } catch (error) {
+    await Promise.allSettled(
+      uploadedImages.map((image) => deleteFromCloudinary(image.publicId)),
+    );
+
+    throw error;
+  }
 };

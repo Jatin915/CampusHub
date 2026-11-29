@@ -1,10 +1,8 @@
-import jwt from "jsonwebtoken";
-
 import asyncHandler from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
-
 import User from "../modules/auth/user.model.js";
 import { verifyToken } from "../modules/auth/utils/jwt.js";
+import upload from "../middlewares/upload.js";
 
 export const protect = asyncHandler(async (req, res, next) => {
   const token = req.cookies.accessToken;

@@ -51,7 +51,6 @@ const buildCheckoutResponse = (payment) => ({
   keyId: env.razorpayKeyId,
 });
 
-
 const releaseReservedStock = async (
   paymentId,
   terminalStatus = CHECKOUT_PAYMENT_STATUS.FAILED,
@@ -625,6 +624,23 @@ export const verifyCheckoutPayment = async (userId, payload) => {
         },
         { session },
       );
+
+      // Deactivate products whose stock is zero after successful payment
+      for (const order of orders) {
+        for (const item of order.items) {
+          await Product.updateOne(
+            {
+              _id: item.product,
+              quantity: 0,
+              isActive: true,
+            },
+            {
+              $set: { isActive: false },
+            },
+            { session },
+          );
+        }
+      }
     });
   } finally {
     await session.endSession();

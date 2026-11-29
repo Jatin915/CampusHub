@@ -5,6 +5,7 @@ import {
   createProduct,
   getMarketplaceProducts,
   getProductDetails,
+  addProductImages
 } from "./product.service.js";
 
 export const createProductController = asyncHandler(async (req, res) => {
@@ -16,7 +17,8 @@ export const createProductController = asyncHandler(async (req, res) => {
     quantity: req.body.quantity,
     condition: req.body.condition,
 
-    // Never trust these from frontend
+    images: req.files || [],
+
     sellerId: req.user._id,
     collegeId: req.user.college,
   });
@@ -24,6 +26,20 @@ export const createProductController = asyncHandler(async (req, res) => {
   return res
     .status(201)
     .json(new ApiResponse(201, "Product created successfully.", product));
+});
+
+export const addProductImagesController = asyncHandler(async (req, res) => {
+  const product = await addProductImages({
+    productId: req.params.productId,
+    collegeId: req.user.college,
+    userId: req.user._id,
+    userRole: req.user.role,
+    images: req.files || [],
+  });
+
+  return res
+    .status(200)
+    .json(new ApiResponse(200, "Product images added successfully.", product));
 });
 
 export const getMarketplaceProductsController = asyncHandler(
