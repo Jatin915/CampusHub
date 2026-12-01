@@ -113,6 +113,12 @@ const orderSchema = new mongoose.Schema(
       },
     },
 
+    handedOverBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+
     meetup: {
       buyerConfirmedAt: {
         type: Date,
@@ -128,9 +134,8 @@ const orderSchema = new mongoose.Schema(
         type: Date,
         default: null,
       },
-
     },
-    
+
     deliveryMethod: {
       type: String,
       enum: ["MANUAL", "AUTO"],

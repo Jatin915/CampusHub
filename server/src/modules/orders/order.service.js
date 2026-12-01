@@ -220,7 +220,7 @@ export const getOrderDetails = async (orderId, userId) => {
   return order;
 };
 
-export const markOrderProcessing = async (orderId, sellerId) => {
+export const markOrderProcessing = async (orderId, collegeId) => {
   if (!mongoose.isValidObjectId(orderId)) {
     throw new ApiError(400, "Invalid order ID.");
   }
@@ -228,7 +228,7 @@ export const markOrderProcessing = async (orderId, sellerId) => {
   const order = await Order.findOneAndUpdate(
     {
       _id: orderId,
-      seller: sellerId,
+      college: collegeId,
       status: ORDER_STATUS.CONFIRMED,
       "payment.status": PAYMENT_STATUS.PAID,
     },
@@ -249,7 +249,7 @@ export const markOrderProcessing = async (orderId, sellerId) => {
   if (!order) {
     const existingOrder = await Order.findOne({
       _id: orderId,
-      seller: sellerId,
+      college: collegeId,
     }).lean();
 
     if (!existingOrder) {
@@ -269,7 +269,7 @@ export const markOrderProcessing = async (orderId, sellerId) => {
   return order;
 };
 
-export const markOrderReadyForPickup = async (orderId, sellerId) => {
+export const markOrderReadyForPickup = async (orderId, collegeId) => {
   if (!mongoose.isValidObjectId(orderId)) {
     throw new ApiError(400, "Invalid order ID.");
   }
@@ -277,7 +277,7 @@ export const markOrderReadyForPickup = async (orderId, sellerId) => {
   const order = await Order.findOneAndUpdate(
     {
       _id: orderId,
-      seller: sellerId,
+      college: collegeId,
       status: ORDER_STATUS.PROCESSING,
       "payment.status": PAYMENT_STATUS.PAID,
     },
@@ -298,7 +298,7 @@ export const markOrderReadyForPickup = async (orderId, sellerId) => {
   if (!order) {
     const existingOrder = await Order.findOne({
       _id: orderId,
-      seller: sellerId,
+      college: collegeId,
     }).lean();
 
     if (!existingOrder) {
@@ -380,15 +380,23 @@ export const confirmOrderReceived = async (orderId, buyerId) => {
   return order;
 };
 
-export const confirmOrderHandover = async (orderId, sellerId) => {
+
+export const confirmOrderHandover = async (
+  orderId,
+  collegeId,
+  adminId,
+) => {
   if (!mongoose.isValidObjectId(orderId)) {
     throw new ApiError(400, "Invalid order ID.");
   }
 
+  const now = new Date();
+
+  // Atomic transition: only one OWNER/ADMIN can confirm this handover.
   const order = await Order.findOneAndUpdate(
     {
       _id: orderId,
-      seller: sellerId,
+      college: collegeId,
       status: ORDER_STATUS.AWAITING_CONFIRMATION,
       "payment.status": PAYMENT_STATUS.PAID,
       "meetup.buyerConfirmedAt": { $ne: null },
@@ -400,6 +408,7 @@ export const confirmOrderHandover = async (orderId, sellerId) => {
         status: ORDER_STATUS.DELIVERED,
         deliveryMethod: "MANUAL",
         deliveredAt: now,
+        handedOverBy: adminId,
         "meetup.autoDeliveryAt": null,
       },
     },
@@ -410,12 +419,13 @@ export const confirmOrderHandover = async (orderId, sellerId) => {
   )
     .populate("buyer", "fullName email")
     .populate("seller", "fullName email")
+    .populate("handedOverBy", "fullName email")
     .lean();
 
   if (!order) {
     const existingOrder = await Order.findOne({
       _id: orderId,
-      seller: sellerId,
+      college: collegeId,
     }).lean();
 
     if (!existingOrder) {
@@ -430,7 +440,7 @@ export const confirmOrderHandover = async (orderId, sellerId) => {
     }
 
     if (existingOrder.meetup?.sellerConfirmedAt) {
-      throw new ApiError(409, "You have already confirmed the handover.");
+      throw new ApiError(409, "Handover has already been confirmed.");
     }
 
     if (existingOrder.status !== ORDER_STATUS.AWAITING_CONFIRMATION) {

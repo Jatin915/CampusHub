@@ -59,7 +59,7 @@ export const markOrderProcessingController = asyncHandler(
   async (req, res) => {
     const order = await markOrderProcessing(
       req.params.orderId,
-      req.user._id,
+      req.user.college,
     );
 
     return res.status(200).json(
@@ -77,7 +77,7 @@ export const markOrderReadyForPickupController = asyncHandler(
   async (req, res) => {
     const order = await markOrderReadyForPickup(
       req.params.orderId,
-      req.user._id,
+      req.user.college,
     );
 
     return res.status(200).json(
@@ -113,6 +113,7 @@ export const confirmOrderHandoverController = asyncHandler(
   async (req, res) => {
     const order = await confirmOrderHandover(
       req.params.orderId,
+      req.user.college,
       req.user._id,
     );
 

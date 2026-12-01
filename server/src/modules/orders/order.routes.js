@@ -1,5 +1,6 @@
-
 import { Router } from "express";
+import authorize from "../../middlewares/authorize.js";
+import { ROLES } from "../../constants/roles.js";
 import {
   createOrder,
   getMyOrdersController,
@@ -12,6 +13,7 @@ import {
 import { protect } from "../../middlewares/protect.js";
 
 const router = Router();
+const sellerAccess = authorize(ROLES.OWNER, ROLES.ADMIN);
 
 router.post(
     "/",
@@ -34,12 +36,14 @@ router.get(
 router.patch(
   "/:orderId/processing",
   protect,
+  sellerAccess,
   markOrderProcessingController,
 );
 
 router.patch(
   "/:orderId/ready-for-pickup",
   protect,
+  sellerAccess,
   markOrderReadyForPickupController,
 );
 
@@ -52,6 +56,7 @@ router.patch(
 router.patch(
   "/:orderId/confirm-handover",
   protect,
+  sellerAccess,
   confirmOrderHandoverController,
 );
 
